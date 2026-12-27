@@ -1,0 +1,25 @@
+{
+  "members": [
+    {"id":"u1","name":"Alex Morgan","email":"admin@example.com","color":"#547b57","admin":true,"active":true},
+    {"id":"u2","name":"Jordan Miller","email":"member@example.com","color":"#4178a8","admin":false,"active":true},
+    {"id":"u3","name":"Sam Wilson","email":"sam@example.com","color":"#aa783b","admin":false,"active":true},
+    {"id":"u4","name":"Chris Bennett","email":"chris@example.com","color":"#8070a7","admin":false,"active":true},
+    {"id":"u5","name":"Taylor Davis","email":"taylor@example.com","color":"#b46260","admin":false,"active":true}
+  ],
+  "events": [
+    {"id":"e1","name":"Deer Hunt 2027","start":"2027-11-01","end":"2027-11-14","active":true},
+    {"id":"e2","name":"Moose Hunt 2027","start":"2027-10-16","end":"2027-10-24","active":true},
+    {"id":"e3","name":"Bear Hunt 2027","start":"2027-08-28","end":"2027-09-12","active":true}
+  ],
+  "attendance": [
+    {"id":"a1","eventId":"e1","memberId":"u1","arrival":"2027-11-01","arrivalPeriod":"evening","departure":"2027-11-07","departurePeriod":"morning","notes":"Bringing an ATV."},
+    {"id":"a2","eventId":"e1","memberId":"u2","arrival":"2027-11-02","arrivalPeriod":"morning","departure":"2027-11-05","departurePeriod":"evening","notes":""},
+    {"id":"a3","eventId":"e1","memberId":"u3","arrival":"2027-11-04","arrivalPeriod":"evening","departure":"2027-11-10","departurePeriod":"morning","notes":"Will arrive after work."},
+    {"id":"a4","eventId":"e1","memberId":"u4","arrival":"2027-11-06","arrivalPeriod":"morning","departure":"2027-11-12","departurePeriod":"evening","notes":""},
+    {"id":"a5","eventId":"e1","memberId":"u5","arrival":"2027-11-09","arrivalPeriod":"evening","departure":"2027-11-14","departurePeriod":"morning","notes":"Bringing firewood."},
+    {"id":"a6","eventId":"e1","memberId":"u2","arrival":"2027-11-11","arrivalPeriod":"evening","departure":"2027-11-14","departurePeriod":"morning","notes":""},
+    {"id":"a7","eventId":"e2","memberId":"u1","arrival":"2027-10-16","arrivalPeriod":"morning","departure":"2027-10-21","departurePeriod":"evening","notes":""},
+    {"id":"a8","eventId":"e2","memberId":"u3","arrival":"2027-10-18","arrivalPeriod":"evening","departure":"2027-10-24","departurePeriod":"morning","notes":""},
+    {"id":"a9","eventId":"e3","memberId":"u4","arrival":"2027-09-01","arrivalPeriod":"morning","departure":"2027-09-06","departurePeriod":"evening","notes":""}
+  ]
+}

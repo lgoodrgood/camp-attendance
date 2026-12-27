@@ -1,0 +1,16 @@
+# Runtime data (sample seed is tracked)
+data/store.json
+data/store.json.tmp
+
+# Dependencies, logs and local configuration
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
