@@ -117,9 +117,6 @@ document.addEventListener('visibilitychange',checkEventDates);
 function selectEventOptions(selected,all=false,activeOnly=false){return (all?'<option value="all">All events</option>':'<option value="">Choose an event</option>')+state.data.events.filter(e=>!activeOnly||eventActive(e)||e.id===selected).map(e=>`<option value="${attr(e.id)}" ${e.id===selected?'selected':''}>${esc(e.name)}${eventActive(e)?'':' (inactive)'}</option>`).join('');}
 function filtered(){return state.data.attendance.filter(a=>state.eventId==='all'||a.eventId===state.eventId);}
 function monthBounds(){const start=Date.UTC(state.year,state.month,1)/86400000,end=Date.UTC(state.year,state.month+1,1)/86400000;return {start,end};}
-const contours=`<svg class="contours" aria-hidden="true" viewBox="0 0 840 100" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" stroke-width=".8">
-  ${Array.from({length:32},(_,i)=>`<path transform="translate(${i*7} ${i*6-122})" d="M-320 30 C-40 180 65 -50 188 20 S326 166 416 60 S510 35 586 60 S700 -40 880 0"/>`).join('')}
-</svg>`;
 function calendarPage(){
   const eventName=eventBy(state.eventId)?.name||'All events';
   const eventTitle=esc(eventName).replace(/ (\d{4})$/, ' <span>$1</span>');
@@ -134,7 +131,7 @@ function calendarPage(){
   const monthOptions=months.map((name,i)=>`<option value="${i}" ${i===state.month?'selected':''}>${name}</option>`).join('');
   const yearOptions=[...years].sort((a,b)=>a-b).map(y=>`<option value="${y}" ${y===state.year?'selected':''}>${y}</option>`).join('');
   return `<section class="panel calendar-panel">
-  <div class="calendar-top">${contours}
+  <div class="calendar-top">
     <div class="date-nav">
       <h2 aria-live="polite"><label class="date-choice">${months[state.month]}<select id="month-select" aria-label="Month">${monthOptions}</select></label> <span class="date-choice">${state.year}<select id="year-select" aria-label="Year">${yearOptions}</select></span></h2>
       <button class="icon-button" data-action="prev" aria-label="Previous month">${icon('left')}</button>
