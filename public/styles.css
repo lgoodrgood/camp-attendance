@@ -605,3 +605,12 @@ dialog .roster-changes{color:var(--forest)}
   .sidebar .mode-switch {display:none}
   .mobile-header .mode-switch {margin-left:auto}
 }
+
+dialog:has(> #attendance-form){
+  margin:auto;
+  width:min(600px,calc(100vw - 24px));
+}
+dialog:has(> #attendance-form)::backdrop{
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+}

@@ -92,7 +92,7 @@ function render(){
   if(!state.token||!state.data){login();return;}
   if(!state.user.admin&&state.page==='admin')state.page='calendar';
   app.innerHTML=`<div class="layout${state.collapsed?' collapsed':''}"><aside class="sidebar">
-  <button class="sidebar-toggle" data-action="toggle-sidebar" aria-expanded="${!state.collapsed}" aria-label="Toggle sidebar" title="Toggle sidebar">${icon('left',22)}</button>${brand(false)}<nav aria-label="Main navigation">${navItem('calendar','Calendar','calendar')}${navItem('submit','Submit attendance','plus')}${state.user.admin?navItem('admin','Administration','settings'):navItem('stays','My Stays','dayNight')}</nav>${modeToggle()}<div class="sidebar-bottom"><div class="account"><span class="avatar" style="--member:${color(state.user)}">${esc(initials(state.user.name))}</span><div><strong>${esc(state.user.name)}</strong><small>${state.user.admin?'Administrator':'Member'}</small></div></div><button class="nav-item signout" aria-label="Sign out" title="Sign out" data-action="logout">${icon('logout')}<span>Sign out</span></button></div></aside><main class="main"><header class="mobile-header">${brand()}${modeToggle()}<button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button></header><div class="content">${state.page==='calendar'?calendarPage():state.page==='submit'?submitPage():state.user.admin?adminPage():myStaysPage()}</div></main></div>`;
+  <button class="sidebar-toggle" data-action="toggle-sidebar" aria-expanded="${!state.collapsed}" aria-label="Toggle sidebar" title="Toggle sidebar">${icon('left',22)}</button>${brand(false)}<nav aria-label="Main navigation">${navItem('calendar','Calendar','calendar')}${navItem('submit','Submit attendance','plus')}${state.user.admin?navItem('admin','Administration','settings'):navItem('stays','My Stays','dayNight')}</nav>${modeToggle()}<div class="sidebar-bottom"><div class="account"><span class="avatar" style="--member:${color(state.user)}">${esc(initials(state.user.name))}</span><div><strong>${esc(state.user.name)}</strong><small>${state.user.admin?'Administrator':'Member'}</small></div></div><button class="nav-item signout" aria-label="Sign out" title="Sign out" data-action="logout">${icon('logout')}<span>Sign out</span></button></div></aside><main class="main"><header class="mobile-header">${brand()}${modeToggle()}<button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button></header><div class="content">${state.page==='calendar'?calendarPage():state.user.admin?adminPage():myStaysPage()}</div></main></div>`;
   app.querySelectorAll('.week').forEach(week=>weekObserver.observe(week));
 }
 const campDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -105,7 +105,7 @@ function checkEventDates(){
   if(today===lastCampDate)return;
   lastCampDate=today;
   if(!state.data)return;
-  const picker=$('#attendance-form select[name="eventId"]');
+  const picker=$('#modal[open] #attendance-form select[name="eventId"]');
   if(picker){
     const selected=eventActive(eventBy(picker.value))?picker.value:'';
     picker.innerHTML=selectEventOptions(selected,false,true);
@@ -171,18 +171,18 @@ function attendanceFields(a={}){
  const event=eventBy(chosen);
  return `<label>Event<select name="eventId" required ${a.id&&!state.user.admin?'disabled':''}>${selectEventOptions(chosen,false,true)}</select><span class="field-hint" id="event-range">${event?esc(dateRange(event.start,event.end)):'Select the event you will attend.'}</span></label><div class="date-fields"><div class="date-box"><label>Arrival date<input type="date" name="arrival" value="${attr(a.arrival||event?.start||'')}" ${event?`min="${event.start}" max="${event.end}"`:''} required></label>${periodControl('arrivalPeriod',a.arrivalPeriod||'morning')}</div><div class="date-box"><label>Departure date<input type="date" name="departure" value="${attr(a.departure||event?.end||'')}" ${event?`min="${event.start}" max="${event.end}"`:''} required></label>${periodControl('departurePeriod',a.departurePeriod||'evening')}</div></div><label>Notes (optional)<textarea name="notes" maxlength="1000" rows="4" placeholder="Anything other members should know…">${esc(a.notes||'')}</textarea></label><div class="form-error" hidden></div>`;
 }
-function submitPage(){
-  return `<section class="panel form-panel"><form id="attendance-form" aria-label="Submit attendance">
+function openStayForm(){
+  openModal(null,`<form id="attendance-form" aria-label="Submit attendance">
     <header class="attendance-head">
       <h2>Attendance</h2>
-      <button type="button" class="button secondary" data-action="navigate" data-page="calendar">Cancel</button>
+      <button type="button" class="button secondary" data-action="close-modal">Cancel</button>
       <button type="submit" class="button primary">${icon('check',18)} Submit</button>
     </header>
     <div class="form-stack">
       <p class="muted">Submitting for <strong>${esc(state.user.name)}</strong></p>
       ${attendanceFields()}
     </div>
-  </form></section>`;
+  </form>`);
 }
 function myStaysPage(){
   const stays=state.data.attendance
@@ -282,7 +282,12 @@ document.addEventListener('click',async ev=>{
  case 'demo-email':state.loginEmail=email;login();$('#email-form input').focus();break;
  case 'fill-code':$('#verify-form input').value=state.demoCode;$('#verify-form input').focus();break;
  case 'change-email':state.loginStage='email';state.demoCode='';login();break;
- case 'navigate':navigate(page);break;
+ case 'navigate':
+   if(page==='submit'){
+     if(state.page!=='calendar')navigate('calendar');
+     openStayForm();
+   }else navigate(page);
+   break;
  case 'toggle-mode':{
    const admin=!state.user.admin;
    const session=await demoSession(admin,true);
@@ -367,7 +372,7 @@ document.addEventListener('submit',async e=>{
      if(!(await confirmAdditionalStay()))return;
      await api('attendance','POST',{...data,confirmAdditional:true});
    }
-   await refresh();state.eventId=data.eventId;state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
+   await refresh();modal.close();state.eventId=data.eventId;state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
  case 'edit-attendance-form':
    if(!state.user.admin)data.eventId=form.elements.eventId.value;
    await api((state.user.admin?'admin/attendance/':'attendance/')+id,'PUT',data);await refresh();modal.close();render();notify('Attendance updated.');break;
