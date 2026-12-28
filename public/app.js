@@ -176,7 +176,10 @@ function openStayForm(){
     <header class="attendance-head">
       <h2>Attendance</h2>
       <button type="button" class="button secondary" data-action="close-modal">Cancel</button>
-      <button type="submit" class="button primary">${icon('check',18)} Submit</button>
+      <button type="submit" class="stay-action" data-phase="idle">
+        <span aria-live="polite">Submit</span>
+        <i aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></i>
+      </button>
     </header>
     <div class="form-stack">
       <p class="muted">Submitting for <strong>${esc(state.user.name)}</strong></p>
@@ -357,29 +360,57 @@ function confirmAdditionalStay(){
     dialog.showModal();
   });
 }
+function stayPhase(button,phase){
+  button.dataset.phase=phase;
+  button.setAttribute('aria-busy',String(phase==='pending'));
+  $('span',button).textContent={idle:'Submit',pending:'Saving',success:'Saved',error:'Retry'}[phase];
+  if(phase==='success')$('i',button).innerHTML=icon('check',21);
+}
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 document.addEventListener('submit',async e=>{
- const form=e.target;if(!form.id)return;e.preventDefault();const data=Object.fromEntries(new FormData(form)),id=form.dataset.id,btn=$('button[type=submit]',form);if(btn)btn.disabled=true;const err=$('.form-error',form);if(err)err.hidden=true;
+ const form=e.target;if(!form.id)return;e.preventDefault();const data=Object.fromEntries(new FormData(form)),id=form.dataset.id,btn=$('button[type=submit]',form);if(btn?.disabled)return;if(btn)btn.disabled=true;const err=$('.form-error',form);if(err)err.hidden=true;
  try{
  switch(form.id){
  case 'email-form':{const r=await api('auth/request','POST',data);state.loginEmail=data.email.trim().toLowerCase();state.demoCode=r.demoCode;state.loginStage='code';login();break;}
  case 'verify-form':{const r=await api('auth/verify','POST',{email:state.loginEmail,code:data.code});await openCalendar(r);notify('Signed in.');break;}
  case 'attendance-form':{if(!eventActive(eventBy(data.eventId)))throw Error('This event has ended. Choose an active event.');const duplicate=state.data.attendance.some(a=>a.memberId===state.user.id && a.eventId===data.eventId);
    if(duplicate && !(await confirmAdditionalStay()))return;
+   stayPhase(btn,'pending');
+   const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const merge=pause(motion?380:0);
    try{
      await api('attendance','POST',{...data,confirmAdditional:duplicate});
    }catch(error){
      if(error.code!=='additional_stay'||duplicate)throw error;
+     stayPhase(btn,'idle');
      if(!(await confirmAdditionalStay()))return;
+     stayPhase(btn,'pending');
      await api('attendance','POST',{...data,confirmAdditional:true});
    }
-   await refresh();modal.close();state.eventId=data.eventId;state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
+   form.dataset.saved='true';
+   await refresh();
+   if(!form.isConnected || !modal.open){render();break;}
+   await merge;
+   if(!form.isConnected || !modal.open){render();break;}
+   stayPhase(btn,'success');
+   await pause(motion?540:250);
+   if(!form.isConnected || !modal.open){render();break;}
+   modal.close();state.eventId=data.eventId;state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
  case 'edit-attendance-form':
    if(!state.user.admin)data.eventId=form.elements.eventId.value;
    await api((state.user.admin?'admin/attendance/':'attendance/')+id,'PUT',data);await refresh();modal.close();render();notify('Attendance updated.');break;
  case 'event-form':await api('admin/events'+(id?'/'+id:''),id?'PUT':'POST',data);await refresh();modal.close();render();notify('Event saved.');break;
  case 'member-form':await api('admin/members'+(id?'/'+id:''),id?'PUT':'POST',{...data,admin:form.elements.admin.checked,active:form.elements.active.checked});await refresh();modal.close();render();notify('Member saved.');break;
  }
- }catch(err){showError(form,err.message);}finally{if(btn)btn.disabled=false;}
+ }catch(err){
+   if(form.dataset.saved){
+     stayPhase(btn,'success');
+     showError(form,'Stay saved. Reload the calendar to refresh the list.');
+   }else{
+     if(form.id==='attendance-form')stayPhase(btn,'error');
+     showError(form,err.message);
+   }
+ }finally{if(btn&&!form.dataset.saved)btn.disabled=false;}
 });
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close();}});
 let idleTimer;

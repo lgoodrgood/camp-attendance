@@ -614,3 +614,54 @@ dialog:has(> #attendance-form)::backdrop{
   -webkit-backdrop-filter:blur(8px);
   backdrop-filter:blur(8px);
 }
+
+/* The two glass surfaces comprise one native submit target. */
+.stay-action {
+  --size:40px;
+  --blue:linear-gradient(165deg,#fff4,transparent 48%),linear-gradient(115deg,#1265e8ed,#004fdbe8);
+  --rim:inset 0 1px 1px #ffffffa6,inset 0 -1px 2px #002e904d,0 3px 9px #0550ad30;
+  position:relative;isolation:isolate;flex:none;display:flex;align-items:center;
+  width:calc(90px + var(--size));height:var(--size);padding:0;border:0;
+  color:white;background:transparent;cursor:pointer;border-radius:99px;
+  font:inherit;font-size:14px;font-weight:600;transition:transform .2s;
+}
+.stay-action:disabled{opacity:1;cursor:default}
+.stay-action::before,.stay-action i {
+  position:absolute;inset:0 calc(var(--size) + 6px) 0 0;
+  border-radius:99px;background:var(--blue);box-shadow:var(--rim);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  transition:right .32s cubic-bezier(.25,.8,.3,1),transform .25s,box-shadow .18s;
+}
+.stay-action::before{content:"";z-index:-1}
+.stay-action span{width:calc(100% - var(--size) - 6px);text-align:center;transition:transform .3s}
+.stay-action i{inset:0 0 0 auto;width:var(--size);display:grid;place-items:center}
+.stay-action:enabled:hover i{transform:translateX(-2px) scale(1.05)}
+.stay-action:enabled:active{transform:scale(.96)}
+.stay-action:is([data-phase=pending],[data-phase=success])::before{right:0}
+.stay-action:is([data-phase=pending],[data-phase=success]) i{
+  transform:translateX(-5px);box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.stay-action:is([data-phase=pending],[data-phase=success]) span{transform:translateX(5px)}
+.stay-action[data-phase=pending] i{animation:stay-merge .32s ease-out}
+.stay-action[data-phase=pending] svg{display:none}
+.stay-action[data-phase=pending] i::after{
+  content:"";width:15px;height:15px;border:2px solid #ffffff66;border-top-color:white;
+  border-radius:50%;animation:stay-spin .65s linear infinite;
+}
+.stay-action[data-phase=success]{animation:stay-pulse .5s ease-out}
+.stay-action[data-phase=success] path{stroke-dasharray:24;animation:stay-check .32s ease-out}
+@keyframes stay-merge{
+  from{background:var(--blue);transform:translateX(0)}
+  52%{background:var(--blue);transform:translateX(-9px) scale(1.32,.9)}
+  to{transform:translateX(-5px)}
+}
+@keyframes stay-spin{to{transform:rotate(360deg)}}
+@keyframes stay-check{from{stroke-dashoffset:24}}
+@keyframes stay-pulse{42%{transform:scale(1.055);box-shadow:inset 0 0 20px #ffffff69,0 0 20px #147bf54d}}
+@media(max-width:480px){
+  .stay-action{--size:34px;width:109px;font-size:13px}
+  dialog .attendance-head{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+  .stay-action,.stay-action::before,.stay-action *,.stay-action i::after{animation:none!important;transition:none!important}
+}
