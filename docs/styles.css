@@ -618,8 +618,8 @@ dialog:has(> #attendance-form)::backdrop{
 /* The two glass surfaces comprise one native submit target. */
 .stay-action {
   --size:40px;
-  --blue:linear-gradient(165deg,#fff4,transparent 48%),linear-gradient(115deg,#1265e8ed,#004fdbe8);
-  --rim:inset 0 1px 1px #ffffffa6,inset 0 -1px 2px #002e904d,0 3px 9px #0550ad30;
+  --stay-glass:linear-gradient(165deg,#fff4,transparent 48%),linear-gradient(115deg,#15745fed,#094e42ed);
+  --rim:inset 0 1px 1px #ffffffa6,inset 0 -1px 2px #06352d4d,0 3px 9px #12534230;
   position:relative;isolation:isolate;flex:none;display:flex;align-items:center;
   width:calc(90px + var(--size));height:var(--size);padding:0;border:0;
   color:white;background:transparent;cursor:pointer;border-radius:99px;
@@ -628,7 +628,7 @@ dialog:has(> #attendance-form)::backdrop{
 .stay-action:disabled{opacity:1;cursor:default}
 .stay-action::before,.stay-action i {
   position:absolute;inset:0 calc(var(--size) + 6px) 0 0;
-  border-radius:99px;background:var(--blue);box-shadow:var(--rim);
+  border-radius:99px;background:var(--stay-glass);box-shadow:var(--rim);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   transition:right .32s cubic-bezier(.25,.8,.3,1),transform .25s,box-shadow .18s;
 }
@@ -651,13 +651,13 @@ dialog:has(> #attendance-form)::backdrop{
 .stay-action[data-phase=success]{animation:stay-pulse .5s ease-out}
 .stay-action[data-phase=success] path{stroke-dasharray:24;animation:stay-check .32s ease-out}
 @keyframes stay-merge{
-  from{background:var(--blue);transform:translateX(0)}
-  52%{background:var(--blue);transform:translateX(-9px) scale(1.32,.9)}
+  from{background:var(--stay-glass);transform:translateX(0)}
+  52%{background:var(--stay-glass);transform:translateX(-9px) scale(1.32,.9)}
   to{transform:translateX(-5px)}
 }
 @keyframes stay-spin{to{transform:rotate(360deg)}}
 @keyframes stay-check{from{stroke-dashoffset:24}}
-@keyframes stay-pulse{42%{transform:scale(1.055);box-shadow:inset 0 0 20px #ffffff69,0 0 20px #147bf54d}}
+@keyframes stay-pulse{42%{transform:scale(1.055);box-shadow:inset 0 0 20px #ffffff69,0 0 20px #5dc99b55}}
 @media(max-width:480px){
   .stay-action{--size:34px;width:109px;font-size:13px}
   dialog .attendance-head{flex-wrap:wrap}
@@ -665,3 +665,41 @@ dialog:has(> #attendance-form)::backdrop{
 @media(prefers-reduced-motion:reduce){
   .stay-action,.stay-action::before,.stay-action *,.stay-action i::after{animation:none!important;transition:none!important}
 }
+
+/* The save wave starts at the button before the dialog leaves the top layer. */
+.stay-splash{
+  position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:10000;
+  --water:color-mix(in srgb,var(--forest) 75%,#69dfbe);
+}
+.stay-splash::before,.stay-splash::after,.stay-splash i{
+  content:"";position:absolute;left:0;top:0;translate:var(--origin);
+  width:var(--size,240px);height:var(--size,240px);border-radius:50%;
+  margin:calc(var(--size,240px) / -2);
+}
+.stay-splash::before,.stay-splash::after{
+  background:radial-gradient(circle closest-side,transparent 64%,
+    color-mix(in srgb,var(--water) 12%,transparent) 80%,
+    color-mix(in srgb,var(--water) 40%,transparent) 89%,
+    #ffffff91 92%,#ffffff14 94%,transparent 100%);
+  animation:stay-wave 830ms cubic-bezier(.22,.55,.38,1) both;
+}
+.stay-splash::after{animation-delay:145ms;filter:blur(1px)}
+.stay-splash i{
+  background:radial-gradient(circle at 28% 19%,#fffe,transparent 30%),
+    linear-gradient(145deg,#ffffff26,color-mix(in srgb,var(--water) 46%,transparent));
+  box-shadow:inset 0 1px 2px #fffc,inset 0 -2px 3px #134f4633,0 3px 8px #003e3726;
+  animation:stay-spray 690ms cubic-bezier(.16,.62,.3,1) both;
+}
+@keyframes stay-wave{
+  from{transform:scale(.14);opacity:0}
+  12%{opacity:1}
+  60%{opacity:.62}
+  to{transform:scale(var(--reach));opacity:0}
+}
+@keyframes stay-spray{
+  from{transform:scale(.2);opacity:0}
+  18%{opacity:1}
+  52%{transform:translate(calc(var(--dx)*.8),calc(var(--dy)*.8 - 30px));opacity:.95}
+  to{transform:translate(var(--dx),calc(var(--dy) + 34px)) scale(.25);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){.stay-splash{display:none}}

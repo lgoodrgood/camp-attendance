@@ -360,6 +360,27 @@ function confirmAdditionalStay(){
     dialog.showModal();
   });
 }
+function splashStay(button){
+  const {left,top,width,height}=button.getBoundingClientRect();
+  const x=left+width/2,y=top+height/2;
+  const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  const splash=document.createElement('div');
+  splash.className='stay-splash';
+  splash.setAttribute('aria-hidden','true');
+  splash.style.setProperty('--origin',x+'px '+y+'px');
+  splash.style.setProperty('--reach',radius/120);
+  for(let i=0;i<10;i++){
+    const drop=document.createElement('i');
+    const angle=i*2.4;
+    const distance=Math.min(radius*.42,310)*(1-i%3*.14);
+    drop.style.setProperty('--dx',Math.cos(angle)*distance+'px');
+    drop.style.setProperty('--dy',Math.sin(angle)*distance+'px');
+    drop.style.setProperty('--size',10+i%4*5+'px');
+    splash.append(drop);
+  }
+  document.body.append(splash);
+  setTimeout(()=>splash.remove(),1100);
+}
 function stayPhase(button,phase){
   button.dataset.phase=phase;
   button.setAttribute('aria-busy',String(phase==='pending'));
@@ -395,6 +416,7 @@ document.addEventListener('submit',async e=>{
    stayPhase(btn,'success');
    await pause(motion?540:250);
    if(!form.isConnected || !modal.open){render();break;}
+   if(motion)splashStay(btn);
    modal.close();state.eventId=data.eventId;state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
  case 'edit-attendance-form':
    if(!state.user.admin)data.eventId=form.elements.eventId.value;
