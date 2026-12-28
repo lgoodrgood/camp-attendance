@@ -703,3 +703,29 @@ dialog:has(> #attendance-form)::backdrop{
   to{transform:translate(var(--dx),calc(var(--dy) + 34px)) scale(.25);opacity:0}
 }
 @media(prefers-reduced-motion:reduce){.stay-splash{display:none}}
+
+/* A fixed tree line behind the glass, with a quiet area beneath the dates. */
+body{background:var(--bg);isolation:isolate}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,#f7faf1a8,#f3f8f160 42%,#edf5eda6),
+    url("./forest.webp") center / cover no-repeat;
+}
+.calendar-top .contours{opacity:.07}
+.calendar-grid{
+  background:linear-gradient(150deg,#ffffff57,#f6fcf02b 55%,#ffffff52);
+  border-radius:16px;
+  box-shadow:inset 0 1px 1px #ffffffae,inset 0 -1px 1px #ffffff68,0 3px 16px #1033290b;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+}
+@media(prefers-color-scheme:dark){
+  body::before{
+    background:linear-gradient(180deg,#061617d9,#092220b8 53%,#061b1a91),
+      url("./forest.webp") center / cover no-repeat;
+  }
+  .calendar-grid{
+    background:linear-gradient(145deg,#0d22235c,#0b201e38);
+    box-shadow:inset 0 1px 1px #e2ffef30,inset 0 -1px 1px #dcffef1a,0 4px 16px #03121215;
+  }
+}
+@media(max-aspect-ratio:1/1){body::before{background-position:78% center}}
