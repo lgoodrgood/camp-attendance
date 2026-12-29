@@ -813,9 +813,16 @@ tr:has(.select-stay:checked){background:var(--wash)}
   @media (prefers-color-scheme:dark){
     .layout.preview .day{--day-hover:rgba(65,96,86,.74)}
   }
+  .layout.preview .stay-bar:not(:focus-visible){outline:1px solid transparent}
+  .layout.preview .stay-bar:hover{
+    background-color:color-mix(in srgb,var(--member) calc(var(--bar-tint) + 18%),var(--bar-base));
+  }
+  .layout.preview .stay-bar:hover:not(:focus-visible){
+    outline-color:color-mix(in srgb,var(--member) 70%,var(--ink));
+  }
   @media (prefers-reduced-motion:no-preference){
-    .layout.preview .day{transition:background-color 240ms ease-out}
-    .layout.preview .day:hover{transition-duration:160ms}
+    .layout.preview :is(.day,.stay-bar){transition:background-color 240ms ease-out,outline-color 240ms ease-out}
+    .layout.preview :is(.day,.stay-bar):hover{transition-duration:160ms}
     .layout.preview .day-num{transition:color 180ms ease-out}
   }
 }
