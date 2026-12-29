@@ -4,11 +4,7 @@ const pages=document.documentElement.hasAttribute('data-pages')
 const isDemo=!!pages || ['127.0.0.1','localhost'].includes(location.hostname);
 const adminMode=()=>sessionStorage.getItem('camp-mode')!=='user';
 const demoKey=(admin=adminMode())=>admin?'demoAdmin':'demoMember';
-let preview=localStorage.getItem('camp-attendance:preview')==='on';
 const eventKey=()=> 'camp-attendance:event:'+state.user.id;
-function previewToggle(){
-  return `<button class="mode-switch preview-switch" role="switch" aria-checked="${preview}" aria-label="Preview calendar changes" data-action="preview"><i></i>Preview</button>`;
-}
 function modeToggle(){
   if(!isDemo)return '';
   const admin=state.user.admin;
@@ -38,12 +34,10 @@ const icons = {
 const icon=(name,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`;
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const attr=esc;
-const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.toISOString().slice(0,10);
 const dateObj=s=>new Date(s+'T00:00:00Z');
 const ord=s=>dateObj(s).getTime()/86400000;
 const dayIso=n=>iso(new Date(n*86400000));
-const fallbackToday=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;};
 const formatDate=(s,year=false)=>dateObj(s).toLocaleDateString('en-CA',{month:'short',day:'numeric',...(year?{year:'numeric'}:{}),timeZone:'UTC'});
 const dateRange=(a,b)=>`${formatDate(a)} – ${formatDate(b,true)}`;
 const period=p=>p==='morning'?'Morning':'Evening';
@@ -77,7 +71,7 @@ function login(){
   ${!isCode?`<div class="demo-accounts"><div class="demo-label">TRY THE LOCAL DEMO</div><button data-action="demo-email" data-email="admin@example.com"><span class="demo-avatar">A</span><span><strong>Administrator</strong><small>admin@example.com</small></span>${icon('right',18)}</button><button data-action="demo-email" data-email="member@example.com"><span class="demo-avatar member">M</span><span><strong>Member</strong><small>member@example.com</small></span>${icon('right',18)}</button></div>`:''}
   <p class="login-note">${icon('shield',15)} No passwords or remembered sessions. Verification is simulated in this demo.</p></div></section></main>`;
 }
-function navItem(page,label,ico){return `<button aria-label="${label}" ${preview&&!state.collapsed?'':`title="${label}"`} class="nav-item ${state.page===page?'selected':''}" data-action="navigate" data-page="${page}" ${state.page===page?'aria-current="page"':''}>${icon(ico)}<span>${label}</span></button>`;}
+function navItem(page,label,ico){return `<button aria-label="${label}" ${!state.collapsed?'':`title="${label}"`} class="nav-item ${state.page===page?'selected':''}" data-action="navigate" data-page="${page}" ${state.page===page?'aria-current="page"':''}>${icon(ico)}<span>${label}</span></button>`;}
 const weekObserver=new ResizeObserver(entries=>{
   for(const {target:week,contentRect} of entries){
     const desktop=matchMedia('(min-width:761px)').matches;
@@ -97,12 +91,8 @@ function render(){
   if(!state.token||!state.data){login();return;}
   if(!state.user.admin&&state.page==='admin')state.page='calendar';
 
-  app.innerHTML=`<div class="layout${preview?' preview':''}${state.collapsed?' collapsed':''}"><aside class="sidebar">
-  <button class="sidebar-toggle" data-action="toggle-sidebar" aria-expanded="${!state.collapsed}" aria-label="Toggle sidebar" title="Toggle sidebar">${icon('left',22)}</button>${brand(false)}<nav aria-label="Main navigation">${navItem('calendar','Calendar','calendar')}${navItem('submit','Submit attendance','plus')}${state.user.admin?navItem('admin','Administration','settings'):navItem('stays','My Stays','dayNight')}</nav><div class="switches">${modeToggle()}${previewToggle()}</div><div class="sidebar-bottom"><div class="account" title="Signed in as ${attr(state.user.name)}"><span class="avatar" role="img" aria-label="Signed in as ${attr(state.user.name)}" style="--member:${color(state.user)}">${esc(initials(state.user.name))}</span></div><button class="icon-button signout" aria-label="Sign out" title="Sign out" data-action="logout">${icon('logout')}</button></div></aside><main class="main"><header class="mobile-header">${brand(!preview)}${previewToggle()}${modeToggle()}<button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button></header><div class="content">${state.page==='calendar'?calendarPage():state.user.admin?adminPage():myStaysPage()}</div></main></div>`;
-  if(preview)app.querySelectorAll('.stay-bar[title]').forEach(el=>{
-    el.setAttribute('aria-label',el.title);
-    el.removeAttribute('title');
-  });
+  app.innerHTML=`<div class="layout calendar-app${state.collapsed?' collapsed':''}"><aside class="sidebar">
+  <button class="sidebar-toggle" data-action="toggle-sidebar" aria-expanded="${!state.collapsed}" aria-label="Toggle sidebar" title="Toggle sidebar">${icon('left',22)}</button>${brand(false)}<nav aria-label="Main navigation">${navItem('calendar','Calendar','calendar')}${navItem('submit','Submit attendance','plus')}${state.user.admin?navItem('admin','Administration','settings'):navItem('stays','My Stays','dayNight')}</nav>${modeToggle()}<div class="sidebar-bottom"><div class="account" title="Signed in as ${attr(state.user.name)}"><span class="avatar" role="img" aria-label="Signed in as ${attr(state.user.name)}" style="--member:${color(state.user)}">${esc(initials(state.user.name))}</span></div><button class="icon-button signout" aria-label="Sign out" title="Sign out" data-action="logout">${icon('logout')}</button></div></aside><main class="main"><header class="mobile-header">${brand(false)}${modeToggle()}<button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button></header><div class="content">${state.page==='calendar'?calendarPage():state.user.admin?adminPage():myStaysPage()}</div></main></div>`;
   app.querySelectorAll('.week').forEach(week=>weekObserver.observe(week));
 }
 const campDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -130,7 +120,7 @@ function monthBounds(){const start=Date.UTC(state.year,state.month,1)/86400000,e
 const campToday=()=>campDateFormat.format(new Date());
 const onDate=(rows,date)=>rows.filter(a=>a.arrival<=date && a.departure>=date);
 const headcount=rows=>new Set(rows.map(a=>a.memberId)).size;
-function previewOptions(){
+function calendarEventOptions(){
   const options=events=>events.map(e=>`<option value="${attr(e.id)}" ${state.eventId===e.id?'selected':''}>${esc(e.name)}</option>`).join('');
   const previous=state.data.events.filter(e=>!eventActive(e)).sort((a,b)=>b.end.localeCompare(a.end));
   return '<option value="all">All events</option>'+options(state.data.events.filter(e=>eventActive(e)))+
@@ -190,17 +180,17 @@ function calendarPage(){
       <h2 aria-live="polite"><label class="date-choice">${months[state.month]}<select id="month-select" aria-label="Month">${monthOptions}</select></label> <span class="date-choice">${state.year}<select id="year-select" aria-label="Year">${yearOptions}</select></span></h2>
       <button class="icon-button" data-action="prev" aria-label="Previous month">${icon('left')}</button>
       <button class="icon-button" data-action="next" aria-label="Next month">${icon('right')}</button>
-      ${preview?`<button class="button today-jump" data-action="today">Today</button>
-        <button class="button camp-count" data-action="camp-today">${icon('users',16)} At camp today · ${headcount(onDate(state.data.attendance,campToday()))}</button>`:''}
+      <button class="button today-jump" data-action="today">Today</button>
+        <button class="button camp-count" data-action="camp-today">${icon('users',16)} At camp today · ${headcount(onDate(state.data.attendance,campToday()))}</button>
     </div>
-    <label class="event-filter"><span class="event-title"  aria-hidden="true">${eventTitle}</span>${preview?'<i class="event-arrow"></i>':''}<select id="event-filter" aria-label="Filter by event">${preview?previewOptions():selectEventOptions(state.eventId,true)}</select></label>
+    <label class="event-filter"><span class="event-title"  aria-hidden="true">${eventTitle}</span><i class="event-arrow"></i><select id="event-filter" aria-label="Filter by event">${calendarEventOptions()}</select></label>
   </div>
-  ${monthGrid(records,start,end)}${preview?phoneMonth(records,start,end):''}
+  ${monthGrid(records,start,end)}${phoneMonth(records,start,end)}
   <div class="calendar-footer"><span class="legend-note"><span class="half-example"></span> Half-day bars show morning or evening stays.</span></div></section>`;
 }
 function monthGrid(records,start,end){
   const firstDay=new Date(start*86400000).getUTCDay(), gridStart=start-firstDay, numWeeks=Math.ceil((end-gridStart)/7);
-  const today=ord(preview?campToday():fallbackToday());
+  const today=ord(campToday());
   const rows=Array.from({length:numWeeks},(_,w)=>{
     const ws=gridStart+w*7,we=ws+7,segments=[];
     records.forEach(a=>{
@@ -213,7 +203,7 @@ function monthGrid(records,start,end){
     segments.sort((a,b)=>a.left-b.left||b.right-a.right||a.a.id.localeCompare(b.a.id));
     const lanes=[];segments.forEach(s=>{let lane=lanes.findIndex(end=>end<=s.left);if(lane===-1)lane=lanes.length;lanes[lane]=s.right;s.lane=lane;});
     const dayCells=Array.from({length:7},(_,i)=>{const d=ws+i,inMonth=d>=start&&d<end;const date=dayIso(d);return `<button data-action="roster" data-date="${date}" aria-label="Attendance for ${formatDate(date,true)}" class="day ${inMonth?'':'outside'} ${d===today?'today-cell':''}"><span class="day-num">${new Date(d*86400000).getUTCDate()}</span></button>`;}).join('');
-    const bars=segments.map(({a,left,right,lane,aStart,aEnd})=>{const m=memberBy(a.memberId),ev=eventBy(a.eventId),name=preview?shortName(m.name):m.name.split(' ')[0];return `<div class="stay-slot" style="left:${(left-ws)/7*100}%;width:${(right-left)/7*100}%;--lane:${lane}"><button class="stay-bar ${preview&&a.memberId===state.user.id?'mine':''} ${left>aStart?'continues-left':''} ${right<aEnd?'continues-right':''}" data-action="details" data-id="${attr(a.id)}" style="--member:${color(m)}" data-lane="${lane}" title="${attr(m.name+' · '+(ev?.name||'')+' · '+formatDate(a.arrival)+' '+period(a.arrivalPeriod)+' to '+formatDate(a.departure)+' '+period(a.departurePeriod))}"><span>${esc(name)}${state.eventId==='all'&&right-left>=2?' · '+esc(ev?.name||''):''}</span></button></div>`;}).join('');
+    const bars=segments.map(({a,left,right,lane,aStart,aEnd})=>{const m=memberBy(a.memberId),ev=eventBy(a.eventId),name=shortName(m.name);return `<div class="stay-slot" style="left:${(left-ws)/7*100}%;width:${(right-left)/7*100}%;--lane:${lane}"><button class="stay-bar ${a.memberId===state.user.id?'mine':''} ${left>aStart?'continues-left':''} ${right<aEnd?'continues-right':''}" data-action="details" data-id="${attr(a.id)}" style="--member:${color(m)}" data-lane="${lane}" aria-label="${attr(m.name+' · '+(ev?.name||'')+' · '+formatDate(a.arrival)+' '+period(a.arrivalPeriod)+' to '+formatDate(a.departure)+' '+period(a.departurePeriod))}"><span>${esc(name)}${state.eventId==='all'&&right-left>=2?' · '+esc(ev?.name||''):''}</span></button></div>`;}).join('');
     return `<div class="week" style="--preferred:${26+Math.min(8,lanes.length)*20}px;--week-height:${Math.max(101,40+lanes.length*26)}px"><div class="day-grid">${dayCells}</div>${bars}<button hidden class="week-more" data-action="week-more"></button></div>`;
   }).join('');
   return `<div class="calendar-scroll"><div class="calendar-grid"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div>${d}</div>`).join('')}</div>${rows}</div></div>`;
@@ -375,11 +365,6 @@ function navigate(page){if(page==='admin'&&!state.user.admin)return;state.page=p
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-action]');if(!b)return;const {action,id,page,tab,kind,email}=b.dataset;
  try{switch(action){
- case 'preview':
-   preview=!preview;
-   if(preview)localStorage.setItem(eventKey(),state.eventId);
-   localStorage.setItem('camp-attendance:preview',preview?'on':'off');
-   render();$('.preview-switch',matchMedia('(max-width:760px)').matches?$('.mobile-header'):$('.sidebar')).focus({preventScroll:true});break;
  case 'today':{
    const today=campToday(),event=eventBy(state.eventId);
    if(event&&(event.start>today||event.end<today))state.eventId='all';
@@ -392,7 +377,7 @@ document.addEventListener('click',async ev=>{
    b.closest('.layout').classList.add('sidebar-animated');
    state.collapsed=b.closest('.layout').classList.toggle('collapsed');
    b.setAttribute('aria-expanded',String(!state.collapsed));
-   if(preview)for(const item of app.querySelectorAll('.nav-item')){
+   for(const item of app.querySelectorAll('.nav-item')){
      if(state.collapsed)item.title=item.getAttribute('aria-label');
      else item.removeAttribute('title');
    }
@@ -446,7 +431,7 @@ document.addEventListener('change',e=>{const el=e.target,form=el.closest('form')
    if(keyboard)document.getElementById(el.id).focus({preventScroll:true});
    return;
  }
- if(el.id==='event-filter'){phoneDate='';state.eventId=el.value;if(preview)localStorage.setItem(eventKey(),state.eventId);const event=eventBy(el.value);if(event){state.year=+event.start.slice(0,4);state.month=+event.start.slice(5,7)-1;}render();}
+ if(el.id==='event-filter'){phoneDate='';state.eventId=el.value;localStorage.setItem(eventKey(),state.eventId);const event=eventBy(el.value);if(event){state.year=+event.start.slice(0,4);state.month=+event.start.slice(5,7)-1;}render();}
  else if(el.matches('#all-stays,.select-stay'))updateStaySelection(el);
  else if(el.id==='admin-filter'){state.adminFilter=el.value;render();}
  else if(form&&['attendance-form','edit-attendance-form'].includes(form.id)){if(el.name==='eventId')updateDateConstraints(form);}
@@ -536,7 +521,7 @@ document.addEventListener('submit',async e=>{
    await pause(motion?540:250);
    if(!form.isConnected || !modal.open){render();break;}
    if(motion)splashStay(btn);
-   modal.close();phoneDate=data.arrival;state.eventId=data.eventId;if(preview)localStorage.setItem(eventKey(),state.eventId);state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
+   modal.close();phoneDate=data.arrival;state.eventId=data.eventId;localStorage.setItem(eventKey(),state.eventId);state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
  case 'edit-attendance-form':
    if(!state.user.admin)data.eventId=form.elements.eventId.value;
    await api((state.user.admin?'admin/attendance/':'attendance/')+id,'PUT',data);await refresh();modal.close();render();notify('Attendance updated.');break;
@@ -566,11 +551,9 @@ async function openCalendar(r){
   state.token=r.token;await refresh();
   state.page='calendar';
   const sample=state.data.events.find(x=>eventActive(x)&&x.name==='Deer Hunt 2027')||state.data.events.find(x=>eventActive(x));if(sample){state.eventId=sample.id;state.year=+sample.start.slice(0,4);state.month=+sample.start.slice(5,7)-1;}else{state.eventId='all';const d=new Date();state.year=d.getFullYear();state.month=d.getMonth();}
-  if(preview){
-    const last=localStorage.getItem(eventKey());
-    const event=eventBy(last);
-    if(event||last==='all'){state.eventId=last;showMonth(event?.start||campToday());}
-  }
+  const last=localStorage.getItem(eventKey());
+  const event=eventBy(last);
+  if(event||last==='all'){state.eventId=last;showMonth(event?.start||campToday());}
   if(state.user.admin && location.hash==='#events'){
     state.page='admin';
     state.adminTab='events';
