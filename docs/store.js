@@ -45,10 +45,15 @@ export function requestStore({db,member,path,method,input,save,randomUUID,onDele
     if (existing && db.attendance.some(a => a.eventId === existing.id && (a.arrival < start || a.departure > end))) fail(400,'New dates would exclude an existing stay. Edit those stays first.');
     return {id:existing?.id || randomUUID(), name:required(b.name,'Event name'),start,end};
   }
-  if (path==='/api/data' && method==='GET') return result(200,{user:safeUser(member),members:db.members.map(publicMember).concat(db.formerMembers||[]),events:db.events.map(eventForClient),attendance:db.attendance});
+  if (path==='/api/data' && method==='GET') return result(200,{user:safeUser(member),members:db.members.map(publicMember).concat((db.formerMembers||[]).map(m=>({...m,former:true}))),events:db.events.map(eventForClient),attendance:db.attendance});
   if (path==='/api/attendance' && method==='POST') {
-    const b=input, record=validatedAttendance(b,member.id);
-    if(b.confirmAdditional!==true && db.attendance.some(a=>a.memberId===member.id && a.eventId===record.eventId)){
+    const b=input, memberId=b.memberId??member.id;
+    if(memberId!==member.id){
+      if(!member.admin)fail(403,'Only administrators can submit for another member.');
+      if(!db.members.some(m=>m.id===memberId))fail(400,'Choose a registered member.');
+    }
+    const record=validatedAttendance(b,memberId);
+    if(b.confirmAdditional!==true && db.attendance.some(a=>a.memberId===memberId && a.eventId===record.eventId)){
       return result(409,{code:'additional_stay',error:'Confirm the additional stay.'});
     }
     const next=clone(db);

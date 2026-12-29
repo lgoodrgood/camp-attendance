@@ -168,6 +168,14 @@ function attendanceFields(a={}){
  const event=eventBy(chosen);
  return `<label>Event<select name="eventId" required ${a.id&&!state.user.admin?'disabled':''}>${selectEventOptions(chosen,false,true)}</select><span class="field-hint" id="event-range">${event?esc(dateRange(event.start,event.end)):'Select the event you will attend.'}</span></label><div class="date-fields"><div class="date-box"><label>Arrival date<input type="date" name="arrival" value="${attr(a.arrival||event?.start||'')}" ${event?`min="${event.start}" max="${event.end}"`:''} required></label>${periodControl('arrivalPeriod',a.arrivalPeriod||'morning')}</div><div class="date-box"><label>Departure date<input type="date" name="departure" value="${attr(a.departure||event?.end||'')}" ${event?`min="${event.start}" max="${event.end}"`:''} required></label>${periodControl('departurePeriod',a.departurePeriod||'evening')}</div></div><label>Notes (optional)<textarea name="notes" maxlength="1000" rows="4" placeholder="Anything other members should know…">${esc(a.notes||'')}</textarea></label><div class="form-error" hidden></div>`;
 }
+function stayRecipient(){
+  if(!state.user.admin)return `<p class="muted">Submitting for <strong>${esc(state.user.name)}</strong></p>`;
+  const others=state.data.members.filter(m=>!m.former && m.id!==state.user.id)
+    .sort((a,b)=>a.name.localeCompare(b.name));
+  return `<label>Submitting for<select name="memberId" required>
+    ${[state.user,...others].map(m=>`<option value="${attr(m.id)}">${esc(m.name)}${m.active?'':' (disabled)'}</option>`).join('')}
+  </select></label>`;
+}
 function openStayForm(){
   openModal(null,`<form id="attendance-form" aria-label="Submit attendance">
     <header class="attendance-head">
@@ -179,7 +187,7 @@ function openStayForm(){
       </button>
     </header>
     <div class="form-stack">
-      <p class="muted">Submitting for <strong>${esc(state.user.name)}</strong></p>
+      ${stayRecipient()}
       ${attendanceFields()}
     </div>
   </form>`);
@@ -370,11 +378,11 @@ document.addEventListener('change',e=>{const el=e.target,form=el.closest('form')
  else if(el.id==='admin-filter'){state.adminFilter=el.value;render();}
  else if(form&&['attendance-form','edit-attendance-form'].includes(form.id)){if(el.name==='eventId')updateDateConstraints(form);}
 });
-function confirmAdditionalStay(){
+function confirmAdditionalStay(memberId){
   const dialog=document.createElement('dialog');
   dialog.setAttribute('aria-labelledby','additional-stay-question');
   dialog.innerHTML=`<div class="dialog-body">
-    <p id="additional-stay-question">you have already saved a stay, are you sure you want another one?</p>
+    <p id="additional-stay-question">${memberId===state.user.id?'you have already saved a stay, are you sure you want another one?':esc(memberBy(memberId).name)+' already has a stay for this event. Add another one?'}</p>
   </div>
   <div class="dialog-actions">
     <button type="button" class="button secondary" autofocus>Cancel</button>
@@ -430,8 +438,10 @@ document.addEventListener('submit',async e=>{
  switch(form.id){
  case 'email-form':{const r=await api('auth/request','POST',data);state.loginEmail=data.email.trim().toLowerCase();state.demoCode=r.demoCode;state.loginStage='code';login();break;}
  case 'verify-form':{const r=await api('auth/verify','POST',{email:state.loginEmail,code:data.code});await openCalendar(r);notify('Signed in.');break;}
- case 'attendance-form':{if(!eventActive(eventBy(data.eventId)))throw Error('This event has ended. Choose an active event.');const duplicate=state.data.attendance.some(a=>a.memberId===state.user.id && a.eventId===data.eventId);
-   if(duplicate && !(await confirmAdditionalStay()))return;
+ case 'attendance-form':{if(!eventActive(eventBy(data.eventId)))throw Error('This event has ended. Choose an active event.');
+   const recipient=data.memberId??state.user.id;
+   const duplicate=state.data.attendance.some(a=>a.memberId===recipient && a.eventId===data.eventId);
+   if(duplicate && !(await confirmAdditionalStay(recipient)))return;
    stayPhase(btn,'pending');
    const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
    const merge=pause(motion?380:0);
@@ -440,7 +450,7 @@ document.addEventListener('submit',async e=>{
    }catch(error){
      if(error.code!=='additional_stay'||duplicate)throw error;
      stayPhase(btn,'idle');
-     if(!(await confirmAdditionalStay()))return;
+     if(!(await confirmAdditionalStay(recipient)))return;
      stayPhase(btn,'pending');
      await api('attendance','POST',{...data,confirmAdditional:true});
    }
