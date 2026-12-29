@@ -4,6 +4,11 @@ const pages=document.documentElement.hasAttribute('data-pages')
 const isDemo=!!pages || ['127.0.0.1','localhost'].includes(location.hostname);
 const adminMode=()=>sessionStorage.getItem('camp-mode')!=='user';
 const demoKey=(admin=adminMode())=>admin?'demoAdmin':'demoMember';
+let preview=localStorage.getItem('camp-attendance:preview')==='on';
+const eventKey=()=> 'camp-attendance:event:'+state.user.id;
+function previewToggle(){
+  return `<button class="mode-switch preview-switch" role="switch" aria-checked="${preview}" aria-label="Preview calendar changes" data-action="preview"><i></i>Preview</button>`;
+}
 function modeToggle(){
   if(!isDemo)return '';
   const admin=state.user.admin;
@@ -88,11 +93,18 @@ const weekObserver=new ResizeObserver(entries=>{
   }
 });
 function render(){
+  hideHint();
   weekObserver.disconnect();
   if(!state.token||!state.data){login();return;}
   if(!state.user.admin&&state.page==='admin')state.page='calendar';
-  app.innerHTML=`<div class="layout${state.collapsed?' collapsed':''}"><aside class="sidebar">
-  <button class="sidebar-toggle" data-action="toggle-sidebar" aria-expanded="${!state.collapsed}" aria-label="Toggle sidebar" title="Toggle sidebar">${icon('left',22)}</button>${brand(false)}<nav aria-label="Main navigation">${navItem('calendar','Calendar','calendar')}${navItem('submit','Submit attendance','plus')}${state.user.admin?navItem('admin','Administration','settings'):navItem('stays','My Stays','dayNight')}</nav>${modeToggle()}<div class="sidebar-bottom"><div class="account" title="Signed in as ${attr(state.user.name)}"><span class="avatar" role="img" aria-label="Signed in as ${attr(state.user.name)}" style="--member:${color(state.user)}">${esc(initials(state.user.name))}</span></div><button class="icon-button signout" aria-label="Sign out" title="Sign out" data-action="logout">${icon('logout')}</button></div></aside><main class="main"><header class="mobile-header">${brand()}${modeToggle()}<button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button></header><div class="content">${state.page==='calendar'?calendarPage():state.user.admin?adminPage():myStaysPage()}</div></main></div>`;
+
+  app.innerHTML=`<div class="layout${preview?' preview':''}${state.collapsed?' collapsed':''}"><aside class="sidebar">
+  <button class="sidebar-toggle" data-action="toggle-sidebar" aria-expanded="${!state.collapsed}" aria-label="Toggle sidebar" title="Toggle sidebar">${icon('left',22)}</button>${brand(false)}<nav aria-label="Main navigation">${navItem('calendar','Calendar','calendar')}${navItem('submit','Submit attendance','plus')}${state.user.admin?navItem('admin','Administration','settings'):navItem('stays','My Stays','dayNight')}</nav><div class="switches">${modeToggle()}${previewToggle()}</div><div class="sidebar-bottom"><div class="account" title="Signed in as ${attr(state.user.name)}"><span class="avatar" role="img" aria-label="Signed in as ${attr(state.user.name)}" style="--member:${color(state.user)}">${esc(initials(state.user.name))}</span></div><button class="icon-button signout" aria-label="Sign out" title="Sign out" data-action="logout">${icon('logout')}</button></div></aside><main class="main"><header class="mobile-header">${brand(!preview)}${previewToggle()}${modeToggle()}<button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button></header><div class="content">${state.page==='calendar'?calendarPage():state.user.admin?adminPage():myStaysPage()}</div></main></div>`;
+  if(preview)app.querySelectorAll('.stay-bar[title],.sidebar [title]').forEach(el=>{
+    el.dataset.hint=el.title;
+    if(el.matches('.stay-bar'))el.setAttribute('aria-label',el.title);
+    el.removeAttribute('title');
+  });
   app.querySelectorAll('.week').forEach(week=>weekObserver.observe(week));
 }
 const campDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -117,6 +129,82 @@ document.addEventListener('visibilitychange',checkEventDates);
 function selectEventOptions(selected,all=false,activeOnly=false){return (all?'<option value="all">All events</option>':'<option value="">Choose an event</option>')+state.data.events.filter(e=>!activeOnly||eventActive(e)||e.id===selected).map(e=>`<option value="${attr(e.id)}" ${e.id===selected?'selected':''}>${esc(e.name)}${eventActive(e)?'':' (inactive)'}</option>`).join('');}
 function filtered(){return state.data.attendance.filter(a=>state.eventId==='all'||a.eventId===state.eventId);}
 function monthBounds(){const start=Date.UTC(state.year,state.month,1)/86400000,end=Date.UTC(state.year,state.month+1,1)/86400000;return {start,end};}
+const campToday=()=>campDateFormat.format(new Date());
+const onDate=(rows,date)=>rows.filter(a=>a.arrival<=date && a.departure>=date);
+const headcount=rows=>new Set(rows.map(a=>a.memberId)).size;
+function previewOptions(){
+  const options=events=>events.map(e=>`<option value="${attr(e.id)}" ${state.eventId===e.id?'selected':''}>${esc(e.name)}</option>`).join('');
+  const previous=state.data.events.filter(e=>!eventActive(e)).sort((a,b)=>b.end.localeCompare(a.end));
+  return '<option value="all">All events</option>'+options(state.data.events.filter(e=>eventActive(e)))+
+    (previous.length?`<optgroup label="Previous Events">${options(previous)}</optgroup>`:'');
+}
+function shortName(name){
+  const parts=name.trim().split(/\s+/);
+  return parts.length>1?parts[0]+' '+parts.at(-1)[0]+'.':parts[0];
+}
+function showMonth(date){
+  state.year=Number(date.slice(0,4));
+  state.month=Number(date.slice(5,7))-1;
+}
+let phoneDate='';
+function phoneMonth(records,start,end){
+  const today=campToday();
+  const days=Array.from({length:end-start},(_,i)=>dayIso(start+i));
+  if(!days.includes(phoneDate))phoneDate=days.includes(today)?today:days.find(d=>onDate(records,d).length)||days[0];
+  const cells=days.map((date,i)=>{
+    const stays=onDate(records,date),count=headcount(stays);
+    const mine=stays.some(a=>a.memberId===state.user.id);
+    return `<button class="phone-day ${mine?'mine':''}" data-date="${date}" data-action="phone-day"
+      aria-label="${formatDate(date,true)}, ${count} at camp" aria-pressed="${date===phoneDate}"
+      ${today===date?'aria-current="date"':''} ${i?'':'style="grid-column:'+(new Date(start*86400000).getUTCDay()+1)+'"'}>
+      ${i+1}<small>${count||''}</small></button>`;
+  }).join('');
+  const rank=a=>a.arrival===phoneDate&&a.departure===phoneDate?1:
+    a.arrival===phoneDate?(a.arrivalPeriod==='morning'?0:2):a.departure===phoneDate?(a.departurePeriod==='morning'?0:2):1;
+  const rows=onDate(records,phoneDate).sort((a,b)=>rank(a)-rank(b)).map(a=>{
+    const changes=[];
+    const time=p=>p==='morning'?'AM':'PM';
+    if(a.arrival===phoneDate)changes.push('Arriving '+time(a.arrivalPeriod));
+    if(a.departure===phoneDate)changes.push('Leaving '+time(a.departurePeriod));
+    return `<button class="phone-stay ${a.memberId===state.user.id?'mine':''}" data-action="details" data-id="${attr(a.id)}">
+      <strong>${esc(memberBy(a.memberId).name)}</strong><span>${changes.join(' · ')||'All day'}</span>${icon('right',16)}</button>`;
+  }).join('');
+  return `<div class="phone-month"><div class="phone-grid">${['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>'<b>'+d+'</b>').join('')}${cells}</div>
+    <small>Numbers below dates show people at camp.</small>
+    <h3 aria-live="polite">${formatDate(phoneDate,true)}</h3>${rows||'<p>No stays scheduled.</p>'}</div>`;
+}
+let hint;
+function hideHint(){hint?.remove();hint=null;}
+function showHint(e){
+  if(!preview || e.pointerType==='touch'|| !e.target.closest)return;
+  const target=e.target.closest?.('[data-hint]');
+  if(!target||target.contains(e.relatedTarget))return;
+  hideHint();
+  hint=document.createElement('div');
+  hint.className='camp-hint';
+  hint.setAttribute('aria-hidden','true');
+  hint.textContent=target.dataset.hint;
+  if(target.matches('.stay-bar')){
+    const a=state.data.attendance.find(a=>a.id===target.dataset.id);
+    hint.textContent=memberBy(a.memberId).name+' · '+eventBy(a.eventId).name;
+    const dates=document.createElement('div');
+    dates.textContent=formatDate(a.arrival,true)+' '+period(a.arrivalPeriod)+' → '+formatDate(a.departure,true)+' '+period(a.departurePeriod);
+    hint.append(dates);
+  }
+  document.body.append(hint);
+  const r=target.getBoundingClientRect(),side=target.closest('.sidebar');
+  const x=side?r.right+10:r.left+(r.width-hint.offsetWidth)/2;
+  const y=side?r.top+(r.height-hint.offsetHeight)/2:r.top-hint.offsetHeight-8;
+  hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,x))+'px';
+  hint.style.top=Math.max(6,Math.min(innerHeight-hint.offsetHeight-6,y<6?r.bottom+8:y))+'px';
+}
+for(const type of ['pointerover','focusin'])document.addEventListener(type,showHint);
+for(const type of ['pointerout','focusout'])document.addEventListener(type,e=>{
+  const target=e.target.closest?.('[data-hint]');
+  if(target&&!target.contains(e.relatedTarget))hideHint();
+});
+document.addEventListener('scroll',hideHint,true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideHint();});
 function calendarPage(){
   const eventName=eventBy(state.eventId)?.name||'All events';
   const eventTitle=esc(eventName).replace(/ (\d{4})$/, ' <span>$1</span>');
@@ -136,15 +224,17 @@ function calendarPage(){
       <h2 aria-live="polite"><label class="date-choice">${months[state.month]}<select id="month-select" aria-label="Month">${monthOptions}</select></label> <span class="date-choice">${state.year}<select id="year-select" aria-label="Year">${yearOptions}</select></span></h2>
       <button class="icon-button" data-action="prev" aria-label="Previous month">${icon('left')}</button>
       <button class="icon-button" data-action="next" aria-label="Next month">${icon('right')}</button>
+      ${preview?`<button class="button today-jump" data-action="today">Today</button>
+        <button class="button camp-count" data-action="camp-today">${icon('users',16)} At camp today · ${headcount(onDate(state.data.attendance,campToday()))}</button>`:''}
     </div>
-    <label class="event-filter"><span class="event-title" aria-hidden="true">${eventTitle}</span><select id="event-filter" aria-label="Filter by event">${selectEventOptions(state.eventId,true)}</select></label>
+    <label class="event-filter"><span class="event-title"  aria-hidden="true">${eventTitle}</span>${preview?'<i class="event-arrow"></i>':''}<select id="event-filter" aria-label="Filter by event">${preview?previewOptions():selectEventOptions(state.eventId,true)}</select></label>
   </div>
-  ${monthGrid(records,start,end)}
+  ${monthGrid(records,start,end)}${preview?phoneMonth(records,start,end):''}
   <div class="calendar-footer"><span class="legend-note"><span class="half-example"></span> Half-day bars show morning or evening stays.</span></div></section>`;
 }
 function monthGrid(records,start,end){
   const firstDay=new Date(start*86400000).getUTCDay(), gridStart=start-firstDay, numWeeks=Math.ceil((end-gridStart)/7);
-  const today=ord(fallbackToday());
+  const today=ord(preview?campToday():fallbackToday());
   const rows=Array.from({length:numWeeks},(_,w)=>{
     const ws=gridStart+w*7,we=ws+7,segments=[];
     records.forEach(a=>{
@@ -157,7 +247,7 @@ function monthGrid(records,start,end){
     segments.sort((a,b)=>a.left-b.left||b.right-a.right||a.a.id.localeCompare(b.a.id));
     const lanes=[];segments.forEach(s=>{let lane=lanes.findIndex(end=>end<=s.left);if(lane===-1)lane=lanes.length;lanes[lane]=s.right;s.lane=lane;});
     const dayCells=Array.from({length:7},(_,i)=>{const d=ws+i,inMonth=d>=start&&d<end;const date=dayIso(d);return `<button data-action="roster" data-date="${date}" aria-label="Attendance for ${formatDate(date,true)}" class="day ${inMonth?'':'outside'} ${d===today?'today-cell':''}"><span class="day-num">${new Date(d*86400000).getUTCDate()}</span></button>`;}).join('');
-    const bars=segments.map(({a,left,right,lane,aStart,aEnd})=>{const m=memberBy(a.memberId),ev=eventBy(a.eventId),name=m.name.split(' ')[0];return `<div class="stay-slot" style="left:${(left-ws)/7*100}%;width:${(right-left)/7*100}%;--lane:${lane}"><button class="stay-bar ${left>aStart?'continues-left':''} ${right<aEnd?'continues-right':''}" data-action="details" data-id="${attr(a.id)}" style="--member:${color(m)}" data-lane="${lane}" title="${attr(m.name+' · '+(ev?.name||'')+' · '+formatDate(a.arrival)+' '+period(a.arrivalPeriod)+' to '+formatDate(a.departure)+' '+period(a.departurePeriod))}"><span>${esc(name)}${state.eventId==='all'&&right-left>=2?' · '+esc(ev?.name||''):''}</span></button></div>`;}).join('');
+    const bars=segments.map(({a,left,right,lane,aStart,aEnd})=>{const m=memberBy(a.memberId),ev=eventBy(a.eventId),name=preview?shortName(m.name):m.name.split(' ')[0];return `<div class="stay-slot" style="left:${(left-ws)/7*100}%;width:${(right-left)/7*100}%;--lane:${lane}"><button class="stay-bar ${preview&&a.memberId===state.user.id?'mine':''} ${left>aStart?'continues-left':''} ${right<aEnd?'continues-right':''}" data-action="details" data-id="${attr(a.id)}" style="--member:${color(m)}" data-lane="${lane}" title="${attr(m.name+' · '+(ev?.name||'')+' · '+formatDate(a.arrival)+' '+period(a.arrivalPeriod)+' to '+formatDate(a.departure)+' '+period(a.departurePeriod))}"><span>${esc(name)}${state.eventId==='all'&&right-left>=2?' · '+esc(ev?.name||''):''}</span></button></div>`;}).join('');
     return `<div class="week" style="--preferred:${26+Math.min(8,lanes.length)*20}px;--week-height:${Math.max(101,40+lanes.length*26)}px"><div class="day-grid">${dayCells}</div>${bars}<button hidden class="week-more" data-action="week-more"></button></div>`;
   }).join('');
   return `<div class="calendar-scroll"><div class="calendar-grid"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div>${d}</div>`).join('')}</div>${rows}</div></div>`;
@@ -257,10 +347,10 @@ function openModal(title,contents){
  modal.innerHTML=title ? `<div class="dialog-head"><h2>${esc(title)}</h2><button class="icon-button" data-action="close-modal" aria-label="Close dialog">${icon('close')}</button></div>${contents}` : contents;
  if(!modal.open)modal.showModal();
 }
-function dayRoster(date){
+function dayRoster(date,records=filtered()){
   const people=new Map();
   const time=period=>period==='morning'?'AM':'PM';
-  for(const stay of filtered()){
+  for(const stay of records){
     if(stay.arrival>date || stay.departure<date)continue;
     const person=people.get(stay.memberId) || {member:memberBy(stay.memberId),changes:new Set(),periods:new Set()};
     if(stay.arrival===date){
@@ -318,7 +408,21 @@ function switchMonth(delta){const d=new Date(Date.UTC(state.year,state.month+del
 function navigate(page){if(page==='admin'&&!state.user.admin)return;state.page=page;render();if(page==='admin'&&state.adminTab==='members')refresh().then(render).catch(e=>notify(e.message,'error'));window.scrollTo(0,0);}
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-action]');if(!b)return;const {action,id,page,tab,kind,email}=b.dataset;
+ hideHint();
  try{switch(action){
+ case 'preview':
+   preview=!preview;
+   if(preview)localStorage.setItem(eventKey(),state.eventId);
+   localStorage.setItem('camp-attendance:preview',preview?'on':'off');
+   render();$('.preview-switch',matchMedia('(max-width:760px)').matches?$('.mobile-header'):$('.sidebar')).focus({preventScroll:true});break;
+ case 'today':{
+   const today=campToday(),event=eventBy(state.eventId);
+   if(event&&(event.start>today||event.end<today))state.eventId='all';
+   localStorage.setItem(eventKey(),state.eventId);
+   showMonth(today);phoneDate=today;render();break;
+ }
+ case 'camp-today':dayRoster(campToday(),state.data.attendance);break;
+ case 'phone-day':phoneDate=b.dataset.date;render();$('.phone-day[aria-pressed=true]').focus({preventScroll:true});break;
  case 'toggle-sidebar':
    b.closest('.layout').classList.add('sidebar-animated');
    state.collapsed=b.closest('.layout').classList.toggle('collapsed');
@@ -347,7 +451,7 @@ document.addEventListener('click',async ev=>{
  case 'week-more':{
    const stays=[...b.closest('.week').querySelectorAll('.stay-bar[hidden]')];
    openModal('More stays this week','<div class="dialog-body form-stack">'+stays.map(stay=>
-     `<button class="button secondary" data-action="details" data-id="${attr(stay.dataset.id)}">${esc(stay.title)}</button>`
+     `<button class="button secondary" data-action="details" data-id="${attr(stay.dataset.id)}">${esc(stay.dataset.hint||stay.title)}</button>`
    ).join('')+'</div>');
    break;
  }
@@ -373,7 +477,7 @@ document.addEventListener('change',e=>{const el=e.target,form=el.closest('form')
    if(keyboard)document.getElementById(el.id).focus({preventScroll:true});
    return;
  }
- if(el.id==='event-filter'){state.eventId=el.value;const event=eventBy(el.value);if(event){state.year=+event.start.slice(0,4);state.month=+event.start.slice(5,7)-1;}render();}
+ if(el.id==='event-filter'){phoneDate='';state.eventId=el.value;if(preview)localStorage.setItem(eventKey(),state.eventId);const event=eventBy(el.value);if(event){state.year=+event.start.slice(0,4);state.month=+event.start.slice(5,7)-1;}render();}
  else if(el.matches('#all-stays,.select-stay'))updateStaySelection(el);
  else if(el.id==='admin-filter'){state.adminFilter=el.value;render();}
  else if(form&&['attendance-form','edit-attendance-form'].includes(form.id)){if(el.name==='eventId')updateDateConstraints(form);}
@@ -463,7 +567,7 @@ document.addEventListener('submit',async e=>{
    await pause(motion?540:250);
    if(!form.isConnected || !modal.open){render();break;}
    if(motion)splashStay(btn);
-   modal.close();state.eventId=data.eventId;state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
+   modal.close();phoneDate=data.arrival;state.eventId=data.eventId;if(preview)localStorage.setItem(eventKey(),state.eventId);state.year=+data.arrival.slice(0,4);state.month=+data.arrival.slice(5,7)-1;state.page='calendar';render();notify('Attendance submitted.');break;}
  case 'edit-attendance-form':
    if(!state.user.admin)data.eventId=form.elements.eventId.value;
    await api((state.user.admin?'admin/attendance/':'attendance/')+id,'PUT',data);await refresh();modal.close();render();notify('Attendance updated.');break;
@@ -493,6 +597,11 @@ async function openCalendar(r){
   state.token=r.token;await refresh();
   state.page='calendar';
   const sample=state.data.events.find(x=>eventActive(x)&&x.name==='Deer Hunt 2027')||state.data.events.find(x=>eventActive(x));if(sample){state.eventId=sample.id;state.year=+sample.start.slice(0,4);state.month=+sample.start.slice(5,7)-1;}else{state.eventId='all';const d=new Date();state.year=d.getFullYear();state.month=d.getMonth();}
+  if(preview){
+    const last=localStorage.getItem(eventKey());
+    const event=eventBy(last);
+    if(event||last==='all'){state.eventId=last;showMonth(event?.start||campToday());}
+  }
   if(state.user.admin && location.hash==='#events'){
     state.page='admin';
     state.adminTab='events';

@@ -735,3 +735,71 @@ body::before{
 tr:has(.select-stay:checked){background:var(--wash)}
 .delete-preview{list-style:none;padding:0;margin:12px 0 0;font-size:14px}
 .delete-preview li{padding:10px 0;border-top:1px solid var(--line)}
+
+/* Preview is opt-in. Keep its controls reachable in either layout. */
+.switches{display:grid;gap:10px}
+.phone-month{display:none}
+.preview .calendar-top .date-nav{grid-template-columns:32px 32px max-content max-content}
+.preview .calendar-top .date-nav button{min-height:32px;height:32px;padding:0 10px;font-size:14px;white-space:nowrap}
+.preview .calendar-top .date-nav .icon-button{padding:0}
+.preview .calendar-top .event-filter{min-width:0;display:flex;align-items:center;gap:10px;padding-right:6px}
+.preview .event-arrow{flex:none;width:10px;height:10px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);opacity:.76}
+.preview .sidebar .nav-item[data-page=submit]{
+  background:var(--glass-glint),color-mix(in srgb,var(--forest) 14%,transparent);
+  color:var(--forest);box-shadow:var(--glass-depth)
+}
+.preview .sidebar [data-page=submit] svg{stroke-width:2.6}
+.preview .stay-bar{font-size:13px;line-height:1.15}
+.preview .day-num,.preview .weekdays,.preview .week-more{font-size:14px}
+.preview .nav-item,.preview .form-stack label,.preview .my-stay{font-size:15px}
+.preview .today-cell,.phone-day[aria-current=date]{
+  background:var(--glass-glint),color-mix(in srgb,var(--forest) 13%,transparent);
+  box-shadow:inset 0 0 0 1.5px var(--forest),inset 0 2px var(--glass-rim);border-radius:10px
+}
+.preview .today-cell .day-num{font-weight:750;color:var(--forest);background:var(--glass-fill)}
+.layout.preview .stay-bar.mine,.preview .phone-stay.mine{box-shadow:inset 0 0 0 1.5px var(--forest),inset 0 2px var(--glass-rim)}
+.camp-hint{
+  position:fixed;pointer-events:none;z-index:1200;max-width:min(92vw,420px);
+  font-size:14px;line-height:1.45;font-weight:600;overflow-wrap:anywhere;
+  background:var(--glass-glint),var(--glass-dialog);color:var(--ink);border-radius:14px;
+  box-shadow:var(--glass-depth);padding:9px 14px;backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)
+}
+.camp-hint div{font-weight:450;margin-top:2px}
+@media(min-width:761px){
+  .sidebar{overflow-y:auto;scrollbar-width:none}
+  .collapsed .preview-switch{font-size:10px;letter-spacing:-.03em}
+  .preview .calendar-top{grid-template-columns:minmax(325px,3fr) minmax(0,2fr)}
+}
+@media(max-width:760px){
+  .sidebar .switches,.preview .calendar-scroll,.preview .calendar-footer{display:none}
+  .mobile-header{gap:8px;padding:8px 12px}
+  .mobile-header .mode-switch{flex-direction:column;font-size:11px;gap:3px;margin:0}
+  .mobile-header .brand{margin-right:auto;min-width:0}
+  .preview .calendar-top{grid-template-columns:minmax(0,1fr);gap:8px}
+  .preview .calendar-top .event-filter{grid-row:1;justify-self:start;margin:0}
+  .preview .calendar-top .date-nav{grid-template-columns:36px 36px auto 1fr;gap:6px}
+  .preview .calendar-top .date-nav h2{font-size:28px}
+  .preview .calendar-top .date-nav button{height:36px;min-height:36px;font-size:13px;padding-inline:7px}
+  .preview .calendar-top .date-nav .icon-button{width:36px}
+  .preview .calendar-top .camp-count{justify-self:end}
+  .preview .sidebar .nav-item{font-size:12px;padding-inline:5px}
+  .phone-month{display:block;padding-bottom:20px}
+  .phone-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;
+    padding:8px 3px;border-radius:18px;background:var(--glass-fill);box-shadow:var(--glass-depth)}
+  .phone-grid b,.phone-month>small{font-size:13px;color:var(--muted);padding:6px 0;display:block;font-weight:500}
+  .phone-day,.phone-stay{background:transparent;color:var(--ink);border:0;font:inherit}
+  .phone-day{border-radius:12px;display:grid;place-items:center;min-height:48px;padding:4px 0}
+  .phone-day small{height:16px;font-size:12px;color:var(--forest);font-weight:650}
+  .phone-day.mine small{text-decoration:underline;text-underline-offset:2px}
+  .phone-day[aria-pressed=true]{background:var(--glass-glint),var(--glass-tint);box-shadow:var(--glass-depth);font-weight:750}
+  .phone-day[aria-current=date]{outline:1px solid var(--forest);outline-offset:-2px}
+  .phone-month h3{margin:10px 0}
+  .phone-stay{display:flex;align-items:center;gap:8px;text-align:left;width:100%;min-height:48px;
+    border-radius:14px;padding:10px;margin-bottom:7px;background:var(--glass-fill)}
+  .phone-stay span{margin-left:auto;font-size:14px;text-align:right}
+  .phone-stay svg{flex:none}
+}
+@media(max-width:380px){
+  .preview .camp-count svg{display:none}
+  .preview .calendar-top .date-nav button{font-size:12px;padding-inline:4px}
+}
