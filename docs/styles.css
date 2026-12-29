@@ -798,3 +798,24 @@ tr:has(.select-stay:checked){background:var(--wash)}
   .preview .camp-count svg{display:none}
   .preview .calendar-top .date-nav button{font-size:12px;padding-inline:4px}
 }
+
+/* Keep the day surface stable so only its tint fades beneath the stays. */
+@media (hover:hover) and (min-width:761px){
+  .layout.preview .day{
+    --day-hover:rgba(249,255,251,.78);
+    background-image:none;
+    background-color:transparent;
+  }
+  .layout.preview .day:is(:first-child,:last-child){background-color:var(--weekend)}
+  .layout.preview .day.outside{background-color:var(--shade)}
+  .layout.preview .day.today-cell{background:var(--glass-glint),color-mix(in srgb,var(--forest) 13%,transparent)}
+  .layout.preview .day:is(:hover,:focus-visible){background-color:var(--day-hover)}
+  @media (prefers-color-scheme:dark){
+    .layout.preview .day{--day-hover:rgba(65,96,86,.74)}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .layout.preview .day{transition:background-color 240ms ease-out}
+    .layout.preview .day:hover{transition-duration:160ms}
+    .layout.preview .day-num{transition:color 180ms ease-out}
+  }
+}
