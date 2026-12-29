@@ -86,6 +86,19 @@ const weekObserver=new ResizeObserver(entries=>{
     more.textContent='+'+hidden+' more';
   }
 });
+// A single stay can have a separate button in each calendar week.
+function highlightStay(event){
+  if(event.pointerType==='touch')return;
+  const bar=event.target.closest('.stay-bar');
+  if(!bar || bar.contains(event.relatedTarget))return;
+  const active=event.type==='pointerover';
+  for(const segment of app.querySelectorAll('.stay-bar')){
+    if(segment.dataset.id===bar.dataset.id)segment.classList.toggle('stay-hover',active);
+  }
+}
+document.addEventListener('pointerover',highlightStay);
+document.addEventListener('pointerout',highlightStay);
+
 function render(){
   weekObserver.disconnect();
   if(!state.token||!state.data){login();return;}

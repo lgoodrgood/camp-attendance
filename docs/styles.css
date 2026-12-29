@@ -812,15 +812,15 @@ tr:has(.select-stay:checked){background:var(--wash)}
     .layout.calendar-app .day{--day-hover:rgba(65,96,86,.74)}
   }
   .layout.calendar-app .stay-bar:not(:focus-visible){outline:1px solid transparent}
-  .layout.calendar-app .stay-bar:hover{
+  .layout.calendar-app .stay-bar:is(:hover,.stay-hover){
     background-color:color-mix(in srgb,var(--member) calc(var(--bar-tint) + 18%),var(--bar-base));
   }
-  .layout.calendar-app .stay-bar:hover:not(:focus-visible){
+  .layout.calendar-app .stay-bar:is(:hover,.stay-hover):not(:focus-visible){
     outline-color:color-mix(in srgb,var(--member) 70%,var(--ink));
   }
   @media (prefers-reduced-motion:no-preference){
     .layout.calendar-app :is(.day,.stay-bar){transition:background-color 240ms ease-out,outline-color 240ms ease-out}
-    .layout.calendar-app :is(.day,.stay-bar):hover{transition-duration:160ms}
+    .layout.calendar-app :is(.day:hover,.stay-bar:hover,.stay-bar.stay-hover){transition-duration:160ms}
     .layout.calendar-app .day-num{transition:color 180ms ease-out}
   }
 }
