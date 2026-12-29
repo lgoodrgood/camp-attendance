@@ -334,14 +334,10 @@ tbody tr:hover{background:var(--weekend)}
   .sidebar{margin:14px 0 14px 12px;top:14px;height:calc(100dvh - 28px)}
   .collapsed .sidebar nav{gap:10px}
   .collapsed .sidebar .nav-item{border-radius:50%}
-  .sidebar-bottom{display:flex;align-items:center;gap:8px}
-  .sidebar-bottom .account{flex:1;min-width:0;padding:0;gap:8px}
-  .account>div{min-width:0}
-  .account strong{overflow:hidden;text-overflow:ellipsis}
+  .sidebar-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sidebar-bottom .account{padding:0}
   .sidebar-bottom .signout{flex:none}
   .collapsed .sidebar-bottom{flex-direction:column}
-  .collapsed .sidebar .account{flex:none}
-  .collapsed .sidebar .account>div{display:none}
   .sidebar .account{padding-inline:0}
   .date-nav .icon-button{width:34px;height:34px}
   .calendar-grid .day{padding-left:9px}
