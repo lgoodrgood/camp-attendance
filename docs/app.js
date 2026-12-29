@@ -77,7 +77,7 @@ function login(){
   ${!isCode?`<div class="demo-accounts"><div class="demo-label">TRY THE LOCAL DEMO</div><button data-action="demo-email" data-email="admin@example.com"><span class="demo-avatar">A</span><span><strong>Administrator</strong><small>admin@example.com</small></span>${icon('right',18)}</button><button data-action="demo-email" data-email="member@example.com"><span class="demo-avatar member">M</span><span><strong>Member</strong><small>member@example.com</small></span>${icon('right',18)}</button></div>`:''}
   <p class="login-note">${icon('shield',15)} No passwords or remembered sessions. Verification is simulated in this demo.</p></div></section></main>`;
 }
-function navItem(page,label,ico){return `<button aria-label="${label}" title="${label}" class="nav-item ${state.page===page?'selected':''}" data-action="navigate" data-page="${page}" ${state.page===page?'aria-current="page"':''}>${icon(ico)}<span>${label}</span></button>`;}
+function navItem(page,label,ico){return `<button aria-label="${label}" ${preview&&!state.collapsed?'':`title="${label}"`} class="nav-item ${state.page===page?'selected':''}" data-action="navigate" data-page="${page}" ${state.page===page?'aria-current="page"':''}>${icon(ico)}<span>${label}</span></button>`;}
 const weekObserver=new ResizeObserver(entries=>{
   for(const {target:week,contentRect} of entries){
     const desktop=matchMedia('(min-width:761px)').matches;
@@ -93,16 +93,14 @@ const weekObserver=new ResizeObserver(entries=>{
   }
 });
 function render(){
-  hideHint();
   weekObserver.disconnect();
   if(!state.token||!state.data){login();return;}
   if(!state.user.admin&&state.page==='admin')state.page='calendar';
 
   app.innerHTML=`<div class="layout${preview?' preview':''}${state.collapsed?' collapsed':''}"><aside class="sidebar">
   <button class="sidebar-toggle" data-action="toggle-sidebar" aria-expanded="${!state.collapsed}" aria-label="Toggle sidebar" title="Toggle sidebar">${icon('left',22)}</button>${brand(false)}<nav aria-label="Main navigation">${navItem('calendar','Calendar','calendar')}${navItem('submit','Submit attendance','plus')}${state.user.admin?navItem('admin','Administration','settings'):navItem('stays','My Stays','dayNight')}</nav><div class="switches">${modeToggle()}${previewToggle()}</div><div class="sidebar-bottom"><div class="account" title="Signed in as ${attr(state.user.name)}"><span class="avatar" role="img" aria-label="Signed in as ${attr(state.user.name)}" style="--member:${color(state.user)}">${esc(initials(state.user.name))}</span></div><button class="icon-button signout" aria-label="Sign out" title="Sign out" data-action="logout">${icon('logout')}</button></div></aside><main class="main"><header class="mobile-header">${brand(!preview)}${previewToggle()}${modeToggle()}<button class="icon-button" data-action="logout" title="Sign out" aria-label="Sign out">${icon('logout')}</button></header><div class="content">${state.page==='calendar'?calendarPage():state.user.admin?adminPage():myStaysPage()}</div></main></div>`;
-  if(preview)app.querySelectorAll('.stay-bar[title],.sidebar [title]').forEach(el=>{
-    el.dataset.hint=el.title;
-    if(el.matches('.stay-bar'))el.setAttribute('aria-label',el.title);
+  if(preview)app.querySelectorAll('.stay-bar[title]').forEach(el=>{
+    el.setAttribute('aria-label',el.title);
     el.removeAttribute('title');
   });
   app.querySelectorAll('.week').forEach(week=>weekObserver.observe(week));
@@ -173,38 +171,6 @@ function phoneMonth(records,start,end){
     <small>Numbers below dates show people at camp.</small>
     <h3 aria-live="polite">${formatDate(phoneDate,true)}</h3>${rows||'<p>No stays scheduled.</p>'}</div>`;
 }
-let hint;
-function hideHint(){hint?.remove();hint=null;}
-function showHint(e){
-  if(!preview || e.pointerType==='touch'|| !e.target.closest)return;
-  const target=e.target.closest?.('[data-hint]');
-  if(!target||target.contains(e.relatedTarget))return;
-  hideHint();
-  hint=document.createElement('div');
-  hint.className='camp-hint';
-  hint.setAttribute('aria-hidden','true');
-  hint.textContent=target.dataset.hint;
-  if(target.matches('.stay-bar')){
-    const a=state.data.attendance.find(a=>a.id===target.dataset.id);
-    hint.textContent=memberBy(a.memberId).name+' · '+eventBy(a.eventId).name;
-    const dates=document.createElement('div');
-    dates.textContent=formatDate(a.arrival,true)+' '+period(a.arrivalPeriod)+' → '+formatDate(a.departure,true)+' '+period(a.departurePeriod);
-    hint.append(dates);
-  }
-  document.body.append(hint);
-  const r=target.getBoundingClientRect(),side=target.closest('.sidebar');
-  const x=side?r.right+10:r.left+(r.width-hint.offsetWidth)/2;
-  const y=side?r.top+(r.height-hint.offsetHeight)/2:r.top-hint.offsetHeight-8;
-  hint.style.left=Math.max(6,Math.min(innerWidth-hint.offsetWidth-6,x))+'px';
-  hint.style.top=Math.max(6,Math.min(innerHeight-hint.offsetHeight-6,y<6?r.bottom+8:y))+'px';
-}
-for(const type of ['pointerover','focusin'])document.addEventListener(type,showHint);
-for(const type of ['pointerout','focusout'])document.addEventListener(type,e=>{
-  const target=e.target.closest?.('[data-hint]');
-  if(target&&!target.contains(e.relatedTarget))hideHint();
-});
-document.addEventListener('scroll',hideHint,true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hideHint();});
 function calendarPage(){
   const eventName=eventBy(state.eventId)?.name||'All events';
   const eventTitle=esc(eventName).replace(/ (\d{4})$/, ' <span>$1</span>');
@@ -408,7 +374,6 @@ function switchMonth(delta){const d=new Date(Date.UTC(state.year,state.month+del
 function navigate(page){if(page==='admin'&&!state.user.admin)return;state.page=page;render();if(page==='admin'&&state.adminTab==='members')refresh().then(render).catch(e=>notify(e.message,'error'));window.scrollTo(0,0);}
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('[data-action]');if(!b)return;const {action,id,page,tab,kind,email}=b.dataset;
- hideHint();
  try{switch(action){
  case 'preview':
    preview=!preview;
@@ -427,6 +392,10 @@ document.addEventListener('click',async ev=>{
    b.closest('.layout').classList.add('sidebar-animated');
    state.collapsed=b.closest('.layout').classList.toggle('collapsed');
    b.setAttribute('aria-expanded',String(!state.collapsed));
+   if(preview)for(const item of app.querySelectorAll('.nav-item')){
+     if(state.collapsed)item.title=item.getAttribute('aria-label');
+     else item.removeAttribute('title');
+   }
    break;
  case 'demo-email':state.loginEmail=email;login();$('#email-form input').focus();break;
  case 'fill-code':$('#verify-form input').value=state.demoCode;$('#verify-form input').focus();break;
@@ -451,7 +420,7 @@ document.addEventListener('click',async ev=>{
  case 'week-more':{
    const stays=[...b.closest('.week').querySelectorAll('.stay-bar[hidden]')];
    openModal('More stays this week','<div class="dialog-body form-stack">'+stays.map(stay=>
-     `<button class="button secondary" data-action="details" data-id="${attr(stay.dataset.id)}">${esc(stay.dataset.hint||stay.title)}</button>`
+     `<button class="button secondary" data-action="details" data-id="${attr(stay.dataset.id)}">${esc(stay.getAttribute('aria-label')||stay.title)}</button>`
    ).join('')+'</div>');
    break;
  }
