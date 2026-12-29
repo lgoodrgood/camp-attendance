@@ -71,6 +71,22 @@ export function requestStore({db,member,path,method,input,save,randomUUID,onDele
     return result(200,record);
   }
   if (!member.admin) fail(403,'Administrator access required.');
+  function deleteStays(ids){
+    if(!Array.isArray(ids)||!ids.length||ids.some(id=>typeof id!=='string'||!id))
+      fail(400,'Select at least one stay.');
+    const selected=new Set(ids);
+    const attendance=db.attendance.filter(a=>!selected.has(a.id));
+    if(db.attendance.length-attendance.length!==selected.size)
+      fail(409,'The stay list changed. Refresh and select the stays again.');
+    const next={...db,attendance};
+    if(db.formerMembers){
+      const remaining=new Set(attendance.map(a=>a.memberId));
+      next.formerMembers=db.formerMembers.filter(m=>remaining.has(m.id));
+    }
+    save(next);
+    return result(200,{ok:true,deleted:selected.size});
+  }
+  if(path==='/api/admin/attendance/bulk-delete' && method==='POST')return deleteStays(input?.ids);
   if (path==='/api/admin/members' && method==='GET') return result(200,{members:db.members.map(safeUser)});
   if (path==='/api/admin/events' && method==='POST') {
     const event=validatedEvent(input),next=clone(db);next.events.push(event);save(next);return result(201,eventForClient(event));
@@ -79,9 +95,7 @@ export function requestStore({db,member,path,method,input,save,randomUUID,onDele
   if (route) {
     const [,kind,id]=route, next=clone(db), i=next[kind].findIndex(item=>item.id===id);
     if (i===-1) fail(404,'Record not found.');
-    if (kind==='attendance' && method==='DELETE') {next.attendance.splice(i,1);
-      if(next.formerMembers)next.formerMembers=next.formerMembers.filter(m=>next.attendance.some(a=>a.memberId===m.id));
-      save(next);return result(200,{ok:true});}
+    if (kind==='attendance' && method==='DELETE')return deleteStays([id]);
     if (kind==='attendance' && method==='PUT') {const b=input;const existing=next.attendance[i];next.attendance[i]=validatedAttendance(b,existing.memberId,existing);save(next);return result(200,next.attendance[i]);}
     if (kind==='events' && method==='PUT') {next.events[i]=validatedEvent(input,next.events[i]);save(next);return result(200,eventForClient(next.events[i]));}
     if (kind==='events' && method==='DELETE') {

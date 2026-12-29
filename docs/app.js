@@ -203,8 +203,45 @@ function adminPage(){
  return `<div class="page-heading"><div><h1>Administration</h1><p>Manage events, stays and approved members.</p></div><span class="status-badge admin-badge">${icon('shield',17)} Administrator</span></div><div class="tabs">${tabs.map(([id,label])=>`<button class="${state.adminTab===id?'active':''}" data-action="admin-tab" data-tab="${id}">${label}</button>`).join('')}</div><section class="panel admin-panel">${state.adminTab==='attendance'?adminAttendance():state.adminTab==='events'?adminEvents():adminMembers()}</section>`;
 }
 function adminAttendance(){
- const records=[...state.data.attendance].sort((a,b)=>a.arrival.localeCompare(b.arrival));
- return `<div class="panel-head"><div><h2>Attendance records</h2><p>${records.length} submitted stays</p></div><label class="event-filter"><span>Event</span><select id="admin-filter">${selectEventOptions(state.adminFilter||'all',true)}</select></label></div><div class="table-scroll"><table><thead><tr><th>Member / event</th><th>Arrival</th><th>Departure</th><th>Notes</th><th class="align-right">Actions</th></tr></thead><tbody>${records.filter(a=>!state.adminFilter||state.adminFilter==='all'||a.eventId===state.adminFilter).map(a=>{const m=memberBy(a.memberId);return `<tr><td><div class="table-person"><span class="avatar small" style="--member:${color(m)}">${esc(initials(m.name))}</span><div><strong>${esc(m.name)}</strong><small>${esc(eventBy(a.eventId)?.name)}</small></div></div></td><td>${esc(formatDate(a.arrival,true))}<small>${period(a.arrivalPeriod)}</small></td><td>${esc(formatDate(a.departure,true))}<small>${period(a.departurePeriod)}</small></td><td class="notes-cell">${esc(a.notes||'—')}</td><td><div class="row-actions"><button class="icon-button" data-action="edit-attendance" data-id="${a.id}" aria-label="Edit attendance" title="Edit attendance">${icon('edit',17)}</button><button class="icon-button danger" data-action="delete-attendance" data-id="${a.id}" aria-label="Delete attendance" title="Delete attendance">${icon('trash',17)}</button></div></td></tr>`;}).join('')||'<tr><td colspan="5" class="empty-cell">No stays found.</td></tr>'}</tbody></table></div>`;
+ const records=state.data.attendance.filter(a=>!state.adminFilter||state.adminFilter==='all'||a.eventId===state.adminFilter).sort((a,b)=>a.arrival.localeCompare(b.arrival));
+ return `<div class="panel-head stays-head"><div><h2>Attendance records</h2><p>${records.length} ${records.length===1?'stay':'stays'}</p></div><button class="button destructive" id="bulk-delete" data-action="bulk-delete" hidden>${icon('trash',16)} <span>Delete selected</span></button><label class="event-filter"><span>Event</span><select id="admin-filter">${selectEventOptions(state.adminFilter||'all',true)}</select></label></div><div class="table-scroll"><table><thead><tr><th class="stay-select"><input id="all-stays" type="checkbox" aria-label="Select all filtered stays" title="Select all filtered stays" ${records.length?'':'disabled'}></th><th>Member / event</th><th>Arrival</th><th>Departure</th><th>Notes</th><th class="align-right">Actions</th></tr></thead><tbody>${records.map(a=>{const m=memberBy(a.memberId);return `<tr><td class="stay-select"><input type="checkbox" class="select-stay" value="${attr(a.id)}" aria-label="Select ${attr(m.name+' · '+eventBy(a.eventId)?.name+' · '+dateRange(a.arrival,a.departure))}"></td><td><div class="table-person"><span class="avatar small" style="--member:${color(m)}">${esc(initials(m.name))}</span><div><strong>${esc(m.name)}</strong><small>${esc(eventBy(a.eventId)?.name)}</small></div></div></td><td>${esc(formatDate(a.arrival,true))}<small>${period(a.arrivalPeriod)}</small></td><td>${esc(formatDate(a.departure,true))}<small>${period(a.departurePeriod)}</small></td><td class="notes-cell">${esc(a.notes||'—')}</td><td><div class="row-actions"><button class="icon-button" data-action="edit-attendance" data-id="${a.id}" aria-label="Edit attendance" title="Edit attendance">${icon('edit',17)}</button><button class="icon-button danger" data-action="delete-attendance" data-id="${a.id}" aria-label="Delete attendance" title="Delete attendance">${icon('trash',17)}</button></div></td></tr>`;}).join('')||'<tr><td colspan="6" class="empty-cell">No stays found.</td></tr>'}</tbody></table></div>`;
+}
+function updateStaySelection(el){
+  const rows=[...app.querySelectorAll('.select-stay')];
+  const all=$('#all-stays');
+  if(el===all)for(const row of rows)row.checked=all.checked;
+  const count=rows.filter(row=>row.checked).length;
+  all.checked=count>0 && count===rows.length;
+  all.indeterminate=count>0 && count<rows.length;
+  const button=$('#bulk-delete');
+  button.hidden=!count;
+  $('span',button).textContent=`Delete selected (${count})`;
+}
+function confirmBulkDelete(){
+  const ids=[...app.querySelectorAll('.select-stay:checked')].map(row=>row.value);
+  if(!state.user.admin||!ids.length)return;
+  const label=ids.length===1?'1 stay':ids.length+' stays';
+  const records=state.data.attendance.filter(a=>ids.includes(a.id));
+  openModal(`Delete ${label}?`,`<div class="dialog-body">
+    <p>This cannot be undone.</p>
+    <ul class="delete-preview">${records.map(a=>`<li><strong>${esc(memberBy(a.memberId).name)}</strong> · ${esc(eventBy(a.eventId)?.name)}<br>${esc(dateRange(a.arrival,a.departure))}</li>`).join('')}</ul>
+    <div class="form-error" hidden></div></div>
+    <div class="dialog-actions"><button class="button secondary" data-action="close-modal">Cancel</button>
+    <button class="button destructive" id="delete-selected-stays">Delete ${label}</button></div>`);
+  const confirm=$('#delete-selected-stays');
+  confirm.onclick=async()=>{
+    confirm.disabled=true;
+    try{
+      await api('admin/attendance/bulk-delete','POST',{ids});
+    }catch(error){
+      confirm.disabled=false;
+      if(confirm.isConnected)showError(modal,error.message);
+      return;
+    }
+    if(confirm.isConnected)modal.close();
+    try{await refresh();render();notify(`${label} deleted.`);}
+    catch{notify('Stays deleted. Reload to refresh the calendar.','error');}
+  };
 }
 function adminEvents(){return `<div class="panel-head"><div><h2>Events</h2><p>Events become inactive after their end date.</p></div><button class="button primary" data-action="new-event">${icon('plus',17)} New event</button></div><div class="table-scroll"><table><thead><tr><th>Event</th><th>Dates</th><th>Stays</th><th>Status</th><th class="align-right">Actions</th></tr></thead><tbody>${state.data.events.map(e=>`<tr><td><strong>${esc(e.name)}</strong></td><td>${esc(dateRange(e.start,e.end))}</td><td>${state.data.attendance.filter(a=>a.eventId===e.id).length}</td><td><span class="status-badge ${eventActive(e)?'on':'off'}">${eventActive(e)?'Active':'Inactive'}</span></td><td><div class="row-actions"><button class="icon-button" data-action="edit-event" data-id="${e.id}" aria-label="Edit event" title="Edit event">${icon('edit',17)}</button><button class="icon-button danger" data-action="delete-event" data-id="${e.id}" aria-label="Delete event" title="Delete event">${icon('trash',17)}</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty-cell">No events yet.</td></tr>'}</tbody></table></div>`;}
 function adminMembers(){return `<div class="panel-head"><div><h2>Approved emails</h2><p>Only active members can sign in.</p></div><button class="button primary" data-action="new-member">${icon('plus',17)} Add member</button></div><div class="table-scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th><th class="align-right">Actions</th></tr></thead><tbody>${state.adminMembers.map(m=>`<tr><td><div class="table-person"><span class="avatar small" style="--member:${color(m)}">${esc(initials(m.name))}</span><strong>${esc(m.name)}</strong></div></td><td>${esc(m.email)}</td><td>${m.admin?'Administrator':'Member'}</td><td><span class="status-badge ${m.active?'on':'off'}">${m.active?'Approved':'Disabled'}</span></td><td><div class="row-actions"><button class="icon-button" data-action="edit-member" data-id="${m.id}" aria-label="Edit member" title="Edit member">${icon('edit',17)}</button>${m.admin||m.id===state.user.id?'':`<button class="icon-button danger" data-action="delete-member" data-id="${attr(m.id)}" aria-label="Delete ${attr(m.name)}" title="Delete member">${icon('trash',17)}</button>`}</div></td></tr>`).join('')}</tbody></table></div>`;}
@@ -313,6 +350,7 @@ document.addEventListener('click',async ev=>{
  case 'new-event':eventDialog();break;case 'edit-event':eventDialog(eventBy(id));break;
  case 'new-member':memberDialog();break;case 'edit-member':memberDialog(state.adminMembers.find(m=>m.id===id));break;
  case 'edit-attendance':editAttendance(id);break;
+ case 'bulk-delete':confirmBulkDelete();break;
  case 'delete-member':confirmDelete('members',id);break;
  case 'delete-attendance':confirmDelete('attendance',id);break;case 'delete-event':confirmDelete('events',id);break;
  case 'confirm-delete':b.disabled=true;try{await api(`admin/${kind}/${id}`,'DELETE');await refresh();modal.close();render();notify('Record deleted.');}catch(e){b.disabled=false;showError(modal,e.message);}break;
@@ -328,6 +366,7 @@ document.addEventListener('change',e=>{const el=e.target,form=el.closest('form')
    return;
  }
  if(el.id==='event-filter'){state.eventId=el.value;const event=eventBy(el.value);if(event){state.year=+event.start.slice(0,4);state.month=+event.start.slice(5,7)-1;}render();}
+ else if(el.matches('#all-stays,.select-stay'))updateStaySelection(el);
  else if(el.id==='admin-filter'){state.adminFilter=el.value;render();}
  else if(form&&['attendance-form','edit-attendance-form'].includes(form.id)){if(el.name==='eventId')updateDateConstraints(form);}
 });
